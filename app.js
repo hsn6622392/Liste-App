@@ -4,6 +4,7 @@ const STORE = 'films';
 const DB_VERSION = 1;
 let db;
 let films = [];
+let importMode = 'replace';
 const selectedGenres = new Set();
 const $ = id => document.getElementById(id);
 
@@ -101,9 +102,9 @@ function render() {
   $('resultCount').textContent = `${results.length.toLocaleString('de')} Treffer`;
   $('filmGrid').innerHTML = results.map(film => `
     <button type="button" class="film-card" data-id="${escapeHTML(film.id)}" aria-label="${escapeHTML(film.title)}, ${film.year ?? 'Jahr unbekannt'} bearbeiten">
-      <span class="poster"><span class="poster-placeholder">FILM</span><span class="card-flags">${film.remember ? '<span class="flag">★</span>' : ''}${film.watched ? '<span class="flag">✓</span>' : ''}</span>${film.year ? `<span class="year-tag">${film.year}</span>` : ''}</span>
-      <span class="film-title">${escapeHTML(film.title)}</span>
-      <span class="film-meta">${escapeHTML((film.genres || []).slice(0, 2).join(' · ') || 'Genre offen')}</span>
+      <span class="film-thumb" aria-hidden="true">F</span>
+      <span class="film-info"><span class="film-title">${escapeHTML(film.title)}</span><span class="film-meta">${film.year ? `${film.year} · ` : ''}${escapeHTML((film.genres || []).slice(0, 3).join(' · ') || 'Genre offen')}</span></span>
+      <span class="card-flags">${film.remember ? '<span class="flag" aria-label="Merken">★</span>' : ''}${film.watched ? '<span class="flag" aria-label="Angeschaut">✓</span>' : ''}</span>
     </button>`).join('');
   $('emptyState').classList.toggle('hidden', films.length === 0 || results.length !== 0);
   $('welcomeState').classList.toggle('hidden', films.length !== 0);
@@ -179,7 +180,8 @@ function exportData() {
 }
 $('backupNav').addEventListener('click', () => $('backupDialog').showModal());
 $('exportBtn').addEventListener('click', exportData);
-$('importBtn').addEventListener('click', () => $('importFile').click());
+$('importBtn').addEventListener('click', () => { importMode = 'replace'; $('importFile').click(); });
+$('updateBtn').addEventListener('click', () => { importMode = 'merge'; $('importFile').click(); });
 $('closeBackup').addEventListener('click', () => $('backupDialog').close());
 $('importFile').addEventListener('change', async event => {
   const file = event.target.files?.[0];
@@ -188,8 +190,8 @@ $('importFile').addEventListener('change', async event => {
     const data = JSON.parse(await file.text());
     const imported = Array.isArray(data) ? data : data.films;
     if (!Array.isArray(imported)) throw new Error('Die Datei enthält keine Filmliste.');
-    if (!confirm(`${imported.length.toLocaleString('de')} Filme importieren? Die bisherige Liste auf diesem iPhone wird ersetzt.`)) return;
     const normalized = imported.map((film, index) => ({
+      ...film,
       id: String(film.id || `import-${index + 1}`),
       title: String(film.title || '').trim(),
       year: Number.isInteger(film.year) ? film.year : null,
@@ -197,20 +199,43 @@ $('importFile').addEventListener('change', async event => {
       locations: unique(Array.isArray(film.locations) ? film.locations.filter(Boolean).map(String) : []),
       watched: !!film.watched,
       remember: !!film.remember,
-      notes: String(film.notes || ''),
-      ...(film.sourceOccurrences ? { sourceOccurrences: film.sourceOccurrences } : {}),
-      ...(film.genreMatch ? { genreMatch: String(film.genreMatch) } : {}),
-      ...(film.genreSourceId ? { genreSourceId: String(film.genreSourceId) } : {})
+      notes: String(film.notes || '')
     })).filter(film => film.title);
+    const existing = await getAll();
+    const existingById = new Map(existing.map(film => [film.id, film]));
+    if (importMode === 'merge') {
+      if (!confirm(`${normalized.length.toLocaleString('de')} Filme abgleichen und aktualisieren? Deine Markierungen „Angeschaut“ und „Merken“, Notizen sowie bisherige zusätzliche Filme bleiben erhalten.`)) return;
+    } else {
+      if (!confirm(`${normalized.length.toLocaleString('de')} Filme importieren? Die bisherige Liste auf diesem iPhone wird ersetzt. Exportiere vorher ein Backup, wenn du es behalten möchtest.`)) return;
+    }
     const transaction = db.transaction(STORE, 'readwrite');
     const objectStore = transaction.objectStore(STORE);
-    objectStore.clear(); normalized.forEach(film => objectStore.put(film));
+    if (importMode === 'replace') objectStore.clear();
+    let added = 0, updated = 0;
+    normalized.forEach(film => {
+      const previous = existingById.get(film.id);
+      if (importMode === 'merge' && previous) {
+        objectStore.put({
+          ...previous,
+          ...film,
+          watched: !!previous.watched,
+          remember: !!previous.remember,
+          notes: previous.notes || film.notes || ''
+        });
+        updated++;
+      } else {
+        objectStore.put(film);
+        added++;
+      }
+    });
     await new Promise((resolve, reject) => { transaction.oncomplete = resolve; transaction.onerror = () => reject(transaction.error); transaction.onabort = () => reject(transaction.error); });
     $('backupDialog').close(); await refresh();
-    alert(`${normalized.length.toLocaleString('de')} Filme wurden importiert.`);
+    alert(importMode === 'merge'
+      ? `Aktualisierung abgeschlossen: ${added} neu hinzugefügt, ${updated} aktualisiert. Deine persönlichen Markierungen und bisherigen zusätzlichen Filme blieben erhalten.`
+      : `${normalized.length.toLocaleString('de')} Filme wurden importiert.`);
   } catch (error) {
     alert(`Import fehlgeschlagen: ${error.message}`);
-  } finally { event.target.value = ''; }
+  } finally { event.target.value = ''; importMode = 'replace'; }
 });
 $('aboutNav').addEventListener('click', () => $('infoDialog').showModal());
 $('closeInfo').addEventListener('click', () => $('infoDialog').close());
