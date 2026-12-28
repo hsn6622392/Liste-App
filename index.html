@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0d12">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="description" content="Deine private, lokale Film-Wunschliste.">
+  <title>Meine Film-Wunschliste</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="apple-touch-icon" href="./icons/icon-192.png">
+  <link rel="icon" href="./icons/icon-192.png">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div><div class="eyebrow">DEINE PRIVATE SAMMLUNG</div><h1>Film<span>liste</span></h1></div>
+    <button id="addBtn" class="primary">＋ Film</button>
+  </header>
+  <main>
+  <div id="filmsView">
+    <section class="summary" aria-label="Übersicht">
+      <div><strong id="totalCount">0</strong><span>Filme</span></div>
+      <div><strong id="unwatchedCount">0</strong><span>Noch offen</span></div>
+      <div><strong id="rememberCount">0</strong><span>Watchlist</span></div>
+      <div><strong id="favoriteCount">0</strong><span>Lieblingsfilme</span></div>
+    </section>
+    <section id="activeListBanner" class="active-list-banner hidden" aria-label="Ausgewählte Filmliste">
+      <div class="active-list-info"><span class="muted">Eigene Liste</span><strong id="activeListName"></strong></div>
+      <div class="active-list-actions">
+        <button id="editActiveListBtn" type="button" class="ghost">Bearbeiten</button>
+        <button id="clearActiveListBtn" type="button" class="ghost">Alle Filme</button>
+      </div>
+    </section>
+    <label class="searchbox"><span aria-hidden="true">⌕</span><input id="search" type="search" placeholder="Filmtitel suchen …" autocomplete="off"></label>
+    <section class="filters">
+      <div class="section-head"><h2>Filter</h2><button id="resetFilters" class="text-btn">Zurücksetzen</button></div>
+      <label class="actor-filter-label" for="actorFilter">Schauspieler</label>
+      <div class="actor-filter-wrap">
+        <input id="actorFilter" type="search" placeholder="z. B. Denzel Washington" autocomplete="off" list="actorSuggestions" aria-label="Nach Schauspieler filtern">
+        <datalist id="actorSuggestions"></datalist>
+        <button type="button" class="actor-clear hidden" id="clearActor" aria-label="Schauspielerfilter löschen">×</button>
+      </div>
+      <div class="filter-grid">
+        <label>Genre-Logik<select id="genreMode"><option value="or">Mindestens eines (ODER)</option><option value="and">Alle ausgewählten (UND)</option></select></label>
+        <label>Ort<select id="locationFilter"><option value="">Alle Orte</option></select></label>
+        <label>Jahr von<input id="yearFrom" type="number" inputmode="numeric" placeholder="z. B. 1990"></label>
+        <label>Jahr bis<input id="yearTo" type="number" inputmode="numeric" placeholder="z. B. 2020"></label>
+        <label>Angeschaut<select id="watchedFilter"><option value="all">Alle</option><option value="no">Nein – noch offen</option><option value="yes">Ja – angeschaut</option></select></label>
+        <label>Watchlist<select id="rememberFilter"><option value="all">Alle</option><option value="yes">Ja</option><option value="no">Nein</option></select></label>
+        <label class="favorite-filter">Lieblingsfilm<select id="favoriteFilter"><option value="all">Alle</option><option value="yes">Ja</option><option value="no">Nein</option></select></label>
+      </div>
+      <div id="genreChips" class="chips"><span class="muted">Genres werden hier angezeigt.</span></div>
+      <p class="hint">Mehrere Genres auswählen: ODER zeigt Filme mit mindestens einem Genre, UND verlangt alle ausgewählten Genres.</p>
+    </section>
+    <section class="results-head"><h2>Deine Filme</h2><span id="resultCount" class="muted">0 Treffer</span></section>
+    <div class="sort-bar" aria-label="Ergebnisse sortieren">
+      <label for="sortField">Sortieren nach</label>
+      <div class="sort-controls">
+        <select id="sortField">
+          <option value="year" selected>Jahr</option>
+          <option value="title">Filmtitel</option>
+          <option value="genre">Genre</option>
+        </select>
+        <button id="sortDirection" type="button" class="sort-direction" aria-label="Sortierrichtung: aufsteigend. Absteigend sortieren" aria-pressed="false">
+          <span id="sortArrow" class="sort-arrow" aria-hidden="true">↑</span><span id="sortDirectionLabel">Aufsteigend</span>
+        </button>
+      </div>
+      <p id="sortGenreHint" class="field-hint hidden">Bei mehreren Genres zählt das alphabetisch erste Genre. Filme ohne Genre stehen am Ende.</p>
+    </div>
+    <div id="filmGrid" class="film-grid"></div>
+    <div id="emptyState" class="empty hidden">Keine Filme gefunden.<br><span>Ändere deine Suche oder Filter.</span></div>
+    <section id="welcomeState" class="welcome hidden">
+      <div class="welcome-mark">F</div><h2>Deine Filmliste wartet</h2>
+      <p>Importiere deine persönliche JSON-Datei. Sie wird nur auf diesem Gerät gespeichert.</p>
+      <button id="importStartBtn" class="primary">Filmliste importieren</button>
+    </section>
+  </div>
+  <section id="listsView" class="lists-view hidden" aria-label="Meine Filmlisten">
+    <div class="lists-header"><div><h2>Meine Listen</h2><p id="listCount" class="muted">0 Listen</p></div><button id="createListBtn" type="button" class="primary">＋ Liste</button></div>
+    <div id="listOverview" class="list-overview"></div>
+    <div id="listsEmpty" class="empty-list-state hidden">
+      <p>Du hast noch keine eigenen Listen.</p>
+      <button type="button" id="createFirstListBtn" class="ghost">Erste Liste erstellen</button>
+    </div>
+  </section>
+    <p id="startupError" class="error hidden">Die lokale Datenbank konnte nicht geöffnet werden. Bitte öffne die App über ihre HTTPS-Adresse in Safari.</p>
+  </main>
+  <nav class="bottom-nav" aria-label="Hauptnavigation">
+    <button class="nav-active" id="homeNav">▦<span>Filme</span></button>
+    <button type="button" id="listsNav" aria-label="Eigene Listen"><span class="lists-nav-icon" aria-hidden="true">☷</span><span>Listen</span></button>
+    <button id="refreshNav" type="button" aria-label="Lokale Filmdatenbank neu laden"><span class="refresh-symbol" aria-hidden="true">↻</span><span id="refreshLabel">Aktualisieren</span></button>
+    <button id="backupNav">⇧<span>Backup</span></button>
+    <button id="aboutNav">ⓘ<span>Info</span></button>
+  </nav>
+  <p id="refreshStatus" class="sr-only" role="status" aria-live="polite"></p>
+  <dialog id="filmDialog" aria-labelledby="dialogTitle">
+    <div class="dialog-head"><div><div class="eyebrow">FILMDETAILS</div><h2 id="dialogTitle">Filmdetails</h2></div><button type="button" class="close" id="closeDialog" aria-label="Schließen">×</button></div>
+    <section id="filmDetails" class="film-details" aria-label="Film ansehen">
+      <div id="detailHero" class="detail-hero">
+        <div id="detailCover" class="detail-cover" data-state="empty">
+          <div id="detailCoverFallback" class="detail-cover-fallback">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 8h16a2 2 0 0 1 2 2v9H2v-9a2 2 0 0 1 2-2Z"/><path d="m4 8 3-5 4 5 3-5 4 5 3-5"/><path d="M2 13h20"/></svg>
+            <span id="detailCoverMessage">Kein Cover verfügbar</span>
+          </div>
+        </div>
+        <div class="detail-main">
+          <h3 id="detailTitle" class="detail-title"></h3>
+          <p id="detailYear" class="detail-year"></p>
+          <dl class="detail-meta">
+            <div><dt>Genres</dt><dd id="detailGenres"></dd></div>
+            <div><dt>Orte</dt><dd id="detailLocations"></dd></div>
+          </dl>
+        </div>
+      </div>
+      <section class="detail-cast"><h3 id="detailCastHeading">Hauptbesetzung</h3><div id="detailActors" class="detail-cast-list"></div></section>
+      <div class="detail-statuses" aria-label="Persönliche Markierungen">
+        <div class="detail-status"><span>Angeschaut</span><strong id="detailWatched"></strong></div>
+        <div class="detail-status"><span>Watchlist</span><strong id="detailRemember"></strong></div>
+        <div class="detail-status favorite-status"><span>Lieblingsfilm</span><strong id="detailFavorite"></strong></div>
+      </div>
+      <section id="detailPlotSection" class="detail-plot" aria-labelledby="detailPlotHeading" hidden>
+        <div class="plot-heading"><h3 id="detailPlotHeading">Handlung</h3><a id="plotCredit" class="plot-credit" target="_blank" rel="noopener noreferrer" hidden></a></div>
+        <p id="detailPlot" lang="de"></p>
+      </section>
+      <section class="detail-lists"><h3>Eigene Listen</h3><div id="detailLists" class="detail-list-memberships"></div></section>
+      <div class="detail-notes"><h3>Notizen</h3><p id="detailNotes"></p></div>
+      <p id="detailGenreStatus" class="field-hint hidden"></p>
+      <div class="detail-actions"><button type="button" id="detailEditBtn" class="primary">✎ &nbsp;Bearbeiten</button></div>
+    </section>
+    <form id="filmForm" class="hidden">
+      <input type="hidden" id="filmId">
+      <label>Titel<input id="editTitle" required maxlength="250"></label>
+      <div class="two-col"><label>Erscheinungsjahr<input id="editYear" type="number" min="1888" max="2100" inputmode="numeric" placeholder="Unbekannt"></label><label>Orte<input id="editLocations" placeholder="Mit Komma trennen"></label></div>
+      <label>Genres<input id="editGenres" placeholder="z. B. Komödie, Romanze"><span class="field-hint">Mehrere Genres mit Komma trennen.</span><span id="genreStatus" class="field-hint hidden"></span></label>
+      <label>Schauspieler<input id="editActors" placeholder="Bis zu 3 Namen, mit Komma trennen"><span class="field-hint">Hauptdarsteller in der gewünschten Reihenfolge.</span></label>
+      <div class="two-col toggles film-markings"><label class="check"><input id="editWatched" type="checkbox"> Angeschaut</label><label class="check"><input id="editRemember" type="checkbox"> Watchlist</label><label class="check favorite-marking"><input id="editFavorite" type="checkbox"> <span>Lieblingsfilm</span></label></div>
+      <fieldset class="film-list-fieldset"><legend>Eigene Listen</legend><div id="editFilmLists" class="film-list-choices"></div></fieldset>
+      <label>Notizen<textarea id="editNotes" rows="3" placeholder="Optional"></textarea></label>
+      <p id="filmSaveError" class="field-hint form-error hidden" role="alert"></p>
+      <div class="dialog-actions"><button type="button" id="deleteBtn" class="danger ghost hidden">Löschen</button><span class="grow"></span><button type="button" id="cancelBtn" class="ghost">Abbrechen</button><button type="submit" id="saveFilmBtn" class="primary">Speichern</button></div>
+    </form>
+  </dialog>
+  <dialog id="listDialog" aria-labelledby="listDialogTitle">
+    <div class="dialog-head"><h2 id="listDialogTitle">Liste erstellen</h2><button id="closeListDialog" type="button" class="close" aria-label="Schließen">×</button></div>
+    <form id="listForm">
+      <label for="listName">Name der Liste<input id="listName" type="text" required maxlength="100" placeholder="z. B. Filmabend" autocomplete="off"></label>
+      <section class="list-editor-section">
+        <div class="section-head"><h3>Filme in der Liste</h3><span id="listDraftCount" class="muted">0 Filme</span></div>
+        <div id="listSelectedFilms" class="list-editor-films"></div>
+      </section>
+      <section class="list-editor-section">
+        <label for="listFilmSearch">Filme hinzufügen<input id="listFilmSearch" type="search" placeholder="Titel oder Jahr suchen …" autocomplete="off"></label>
+        <div id="listFilmResults" class="list-editor-films"></div>
+        <p id="listSearchHint" class="field-hint"></p>
+      </section>
+      <p id="listSaveError" class="form-error hidden" role="alert"></p>
+      <div class="dialog-actions list-dialog-actions"><button type="button" id="deleteListBtn" class="danger ghost hidden">Liste löschen</button><span class="grow"></span><button type="button" id="cancelListBtn" class="ghost">Abbrechen</button><button type="submit" id="saveListBtn" class="primary">Speichern</button></div>
+    </form>
+  </dialog>
+  <dialog id="backupDialog">
+    <div class="dialog-head"><div><div class="eyebrow">DATENSICHERUNG</div><h2>Backup & Import</h2></div><button class="close" id="closeBackup" aria-label="Schließen">×</button></div>
+    <p>Deine Liste bleibt auf diesem iPhone. Sichere deine Filme und eigenen Listen regelmäßig als Datei, damit sie bei einem Gerätewechsel oder versehentlichem Löschen erhalten bleiben.</p>
+    <div class="backup-actions"><button id="exportBtn" class="primary">Backup exportieren</button><button id="updateBtn" class="primary">Datenbank aktualisieren</button><button id="importBtn" class="ghost">Komplett ersetzen / Backup importieren</button></div>
+    <p class="field-hint">„Datenbank aktualisieren“ ergänzt neue Filme und aktualisiert vorhandene Filmdaten. „Angeschaut“, „Watchlist“, „Lieblingsfilm“, Notizen, manuell bearbeitete Schauspieler, eigene Listen und zusätzliche eigene Filme bleiben erhalten. „Komplett ersetzen“ ersetzt dagegen auch die eigenen Listen durch die Listen der importierten Datei.</p>
+  </dialog>
+  <dialog id="infoDialog">
+    <div class="dialog-head"><div><div class="eyebrow">PRIVAT & LOKAL</div><h2>Über diese App</h2></div><button class="close" id="closeInfo" aria-label="Schließen">×</button></div>
+    <p>Deine Filmliste wird in der lokalen Datenbank von Safari auf diesem iPhone gespeichert. Es gibt kein Benutzerkonto, keine Cloud-Synchronisierung und keine Verbindung zu einer Filmdatenbank.</p>
+    <p>Nach dem ersten Laden funktioniert die App offline. Lösche die Safari-/Website-Daten nicht, solange du kein aktuelles Backup hast.</p>
+    <p>Über „Aktualisieren“ liest die App die gespeicherte Filmliste neu ein. Neue JSON-Daten importierst du über „Backup“ → „Datenbank aktualisieren“.</p>
+    <p>Eingebettete Cover und Handlungstexte sind offline verfügbar. Für reine Bildlinks brauchst du Internet. Filme können zuerst in der Detailansicht angesehen und anschließend über „Bearbeiten“ geändert werden.</p>
+    <p class="field-hint">Die Handlungstexte stammen unter anderem von <a href="https://www.themoviedb.org/" target="_blank" rel="noopener noreferrer">The Movie Database (TMDB)</a>. Diese App ist unabhängig von TMDB. Weitere Kurztexte stammen von den Mitwirkenden der <a href="https://www.omdb.org/" target="_blank" rel="noopener noreferrer">Open Media Database</a> (<a href="https://creativecommons.org/licenses/by/2.0/de/" target="_blank" rel="noopener noreferrer">CC BY 2.0 DE</a>), teilweise gekürzt und redaktionell bearbeitet. Der Quellenlink bei der Handlung führt zum jeweiligen Original oder Versionsverlauf.</p>
+    <p class="field-hint">Information courtesy of IMDb (https://www.imdb.com). Used with permission.</p>
+    <p class="field-hint">Eingebettete Filmplakate werden lokal gespeichert. Die Bildrechte liegen bei den jeweiligen Rechteinhabern.</p>
+    <p class="field-hint">Version 14 · Lokale Datenbank</p>
+    <p class="field-hint">Hauptbesetzungen: IMDb Non-Commercial Datasets (title.principals und name.basics), für die private Nutzung. <a href="https://developer.imdb.com/non-commercial-datasets/" target="_blank" rel="noopener noreferrer">Datenquelle</a></p>
+  </dialog>
+  <dialog id="welcomeDialog"><div class="dialog-head"><h2>Willkommen</h2><button class="close" id="closeWelcomeDialog" aria-label="Schließen">×</button></div><p>Importiere die Filmliste über den Button auf der Startseite. Danach kannst du suchen, filtern, bearbeiten und deine Liste sichern.</p></dialog>
+  <input type="file" id="importFile" accept="application/json,.json" hidden>
+  <script src="./app.js"></script>
+</body>
+</html>
